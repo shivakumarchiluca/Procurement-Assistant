@@ -57,12 +57,10 @@ else:
     aiplatform.init(project=service_account_info["project_id"], credentials=credentials)
     # ------------------------------------------------
 
-    @st.cache_resource
     def get_access_token():
-        """Get access token for Google Cloud API"""
+        """Get a fresh access token for Google Cloud API every time"""
         try:
-            # Use refreshable credentials
-            credentials.refresh(Request())
+            credentials.refresh(Request())   # Always refresh
             return credentials.token
         except Exception as e:
             st.error(f"Failed to get access token: {str(e)}")
@@ -447,3 +445,4 @@ else:
         st.session_state.messages.append({"role": "assistant", "content_text": content_text, "sql_query": sql_query, "prompt": prompt})
 
         st.rerun()
+
