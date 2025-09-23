@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import re
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request
+from google.cloud import aiplatform
 
 # Session state for authentication
 if 'authenticated' not in st.session_state:
@@ -45,17 +46,22 @@ else:
     PROJECT_ID = "neural-proton-471612-u9"
     AGENT_ID = "70ec5718-730e-4ad0-a4bc-352c3b73c510"
     LOCATION = "us-central1"
-    
+
+    # ---------------- NEW AUTH SETUP ----------------
+    service_account_info = dict(st.secrets["GOOGLE_APPLICATION_CREDENTIALS"])
+    credentials = service_account.Credentials.from_service_account_info(
+        service_account_info,
+        scopes=["https://www.googleapis.com/auth/cloud-platform"]
+    )
+    # Initialize Vertex AI with auto-refreshable credentials
+    aiplatform.init(project=service_account_info["project_id"], credentials=credentials)
+    # ------------------------------------------------
+
     @st.cache_resource
     def get_access_token():
         """Get access token for Google Cloud API"""
         try:
-            # Load credentials from Streamlit secrets
-            credentials_info = json.loads(st.secrets["gcp_service_account"])
-            credentials = service_account.Credentials.from_service_account_info(
-                credentials_info,
-                scopes=['https://www.googleapis.com/auth/cloud-platform']
-            )
+            # Use refreshable credentials
             credentials.refresh(Request())
             return credentials.token
         except Exception as e:
@@ -439,4 +445,5 @@ else:
         
         # Add assistant response to chat history
         st.session_state.messages.append({"role": "assistant", "content_text": content_text, "sql_query": sql_query, "prompt": prompt})
+
         st.rerun()
