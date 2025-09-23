@@ -43,24 +43,32 @@ else:
     )
     
     # Configuration
-    PROJECT_ID = "neural-proton-471612-u9"
     AGENT_ID = "70ec5718-730e-4ad0-a4bc-352c3b73c510"
     LOCATION = "us-central1"
 
     # ---------------- NEW AUTH SETUP ----------------
-    service_account_info = dict(st.secrets["GOOGLE_APPLICATION_CREDENTIALS"])
-    credentials = service_account.Credentials.from_service_account_info(
-        service_account_info,
-        scopes=["https://www.googleapis.com/auth/cloud-platform"]
-    )
-    # Initialize Vertex AI with auto-refreshable credentials
-    aiplatform.init(project=service_account_info["project_id"], credentials=credentials)
+    # Use session_state to persist credentials across reruns
+    if "credentials" not in st.session_state:
+        service_account_info = dict(st.secrets["GOOGLE_APPLICATION_CREDENTIALS"])
+        st.session_state.credentials = service_account.Credentials.from_service_account_info(
+            service_account_info,
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        st.session_state.project_id = service_account_info["project_id"]
+
+    credentials = st.session_state.credentials
+    PROJECT_ID = st.session_state.project_id
+
+    # Initialize Vertex AI only once
+    if "aiplatform_initialized" not in st.session_state:
+        aiplatform.init(project=PROJECT_ID, credentials=credentials)
+        st.session_state.aiplatform_initialized = True
     # ------------------------------------------------
 
     def get_access_token():
         """Get a fresh access token for Google Cloud API every time"""
         try:
-            credentials.refresh(Request())   # Always refresh
+            credentials.refresh(Request())  # Refresh the same credentials object
             return credentials.token
         except Exception as e:
             st.error(f"Failed to get access token: {str(e)}")
@@ -274,20 +282,21 @@ else:
         except Exception as e:
             st.error(f"Error creating visualization: {str(e)}")
             return None
-    # Title
+
+    # ---------------- UI ----------------
     st.title("Procurement Analytics Personal Assistant")
+    
     # Sidebar
     with st.sidebar:
         st.image("VERTEXAI-GOOGLE LOGO.png", width=250)
         st.markdown("**About**")
         st.write(
-        "This application leverages **Google Vertex AI** to help business users explore data through natural language. Simply ask a question, and it delivers relevant insights with clear answers and dynamic visualizations.It makes data analysis faster, more accessible, and empowers teams to monitor KPIs, spot trends, and drive smarter decisions.")
-    # Add DILYTICS logo at the bottom
+            "This application leverages **Google Vertex AI** to help business users explore data through natural language. Simply ask a question, and it delivers relevant insights with clear answers and dynamic visualizations. It makes data analysis faster, more accessible, and empowers teams to monitor KPIs, spot trends, and drive smarter decisions."
+        )
         st.markdown("**Powered by:**")
         st.image("DILYTICS_LOGO.jpg", width=200)
 
-    
-    # Chat interface
+    # ---------------- Chat Interface ----------------
     # Initialize chat history
     if "messages" not in st.session_state:
         st.session_state.messages = []
@@ -297,7 +306,7 @@ else:
         st.session_state.chart_history = []
     if "data_history" not in st.session_state:
         st.session_state.data_history = []
-    
+
     # Display chat messages with charts
     for i, message in enumerate(st.session_state.messages):
         with st.chat_message(message["role"]):
@@ -356,8 +365,8 @@ else:
                                         st.plotly_chart(fig, use_container_width=True)
                                 except Exception as e:
                                     st.error(f"Error creating visualization: {e}")
-    
-    # Chat input
+
+    # ---------------- Chat Input ----------------
     if prompt := st.chat_input("Ask your question..."):
         # Add user message to chat history
         st.session_state.messages.append({"role": "user", "content_text": prompt, "sql_query": None, "prompt": prompt})
@@ -445,4 +454,3 @@ else:
         st.session_state.messages.append({"role": "assistant", "content_text": content_text, "sql_query": sql_query, "prompt": prompt})
 
         st.rerun()
-
